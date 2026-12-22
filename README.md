@@ -27,9 +27,7 @@ La Usage API de Cloudinary informa el uso y límites disponibles para la cuenta,
 ## Configuración
 
 1. Configura las variables `NUXT_MONGODB_URI`, `NUXT_CLOUDINARY_*` y `NUXT_R2_*` en tu `.env` local para conectar cada servicio.
-2. La carpeta temporal privada predeterminada es `.data/uploads`; en Vercel se usa `/tmp/keepit-uploads`. `NUXT_UPLOAD_MAX_FILE_BYTES` limita la ruta que pasa por Vercel (4.000.000 bytes por defecto) y `NUXT_UPLOAD_DIRECT_MAX_FILE_BYTES` limita la ruta firmada directa a Cloudinary (100.000.000 bytes por defecto). La carga directa sigue necesitando que Keepit autentique el trabajo y cree/verifique el respaldo en R2. Para extraer metadatos de video, instala FFmpeg y configura `NUXT_FFPROBE_PATH` si `ffprobe` no está disponible en el `PATH`.
-
-En la pantalla de carga las imágenes se analizan y, si exceden 4 MB, se optimizan localmente con un Web Worker antes de cualquier envío. Se conserva la resolución y el formato cuando el navegador puede decodificar el original; si el resultado no alcanza el objetivo, la interfaz ofrece la ruta firmada directa a Cloudinary. Los videos no se comprimen. La calidad final depende de los codecs y formatos compatibles con el navegador; HEIC/TIFF y algunas imágenes con transparencia pueden requerir carga directa sin optimización.
+2. La carpeta temporal privada predeterminada es `.data/uploads`; configura `NUXT_UPLOAD_TEMP_DIR` para usar otra carpeta persistente con espacio suficiente. En producción, asegúrate de que esa carpeta sobreviva reinicios. `NUXT_UPLOAD_MAX_FILE_BYTES` establece un límite opcional por archivo (0 significa sin límite). Para extraer metadatos de video, instala FFmpeg y configura `NUXT_FFPROBE_PATH` si `ffprobe` no está disponible en el `PATH`.
 3. Instala las dependencias:
 
    ```powershell
