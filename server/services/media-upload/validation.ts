@@ -1,5 +1,6 @@
 import { stat } from 'node:fs/promises'
-import { fileTypeFromFile } from 'file-type'
+import { fileTypeFromTokenizer } from 'file-type'
+import { fromFile } from 'strtok3'
 import { createError } from 'h3'
 
 const supportedTypes: Record<string, 'image' | 'video'> = {
@@ -29,7 +30,13 @@ export async function validateMediaFile(filePath: string, maxFileBytes = 0) {
     throw createError({ statusCode: 413, statusMessage: 'El archivo supera el límite configurado.' })
   }
 
-  const detected = await fileTypeFromFile(filePath)
+  const tokenizer = await fromFile(filePath, { regularFileOnly: true })
+  let detected
+  try {
+    detected = await fileTypeFromTokenizer(tokenizer)
+  } finally {
+    await tokenizer.close()
+  }
   const mediaType = detected ? supportedTypes[detected.mime] : undefined
   if (!detected || !mediaType) {
     throw createError({ statusCode: 415, statusMessage: 'El contenido real del archivo no es un formato multimedia compatible.' })

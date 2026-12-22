@@ -36,6 +36,11 @@ export default defineNuxtConfig({
       enabled: false
     }
   },
+  nitro: {
+    externals: {
+      inline: ['file-type', 'strtok3', '@tokenizer/token', '@tokenizer/inflate']
+    }
+  },
   css: ['~/assets/css/main.css', 'sweetalert2/dist/sweetalert2.min.css'],
   vite: {
     plugins: [tailwindcss()]
