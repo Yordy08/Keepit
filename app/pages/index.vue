@@ -32,6 +32,7 @@ const viewerMenuOpen = ref(false)
 const deleting = ref(false)
 let longPressTimer: ReturnType<typeof setTimeout> | undefined
 let longPressedId = ''
+let viewerTouchStartX: number | null = null
 const galleryCrumbs = useState<string[]>('gallery-breadcrumbs', () => [])
 const monthFormatter = new Intl.DateTimeFormat('es', { month: 'long' })
 
@@ -107,6 +108,7 @@ const displayedDays = computed(() => (selectedUndated.value
   items: dayFilter.value === 'Fotos' ? group.items.filter(item => item.type === 'image')
     : dayFilter.value === 'Videos' ? group.items.filter(item => item.type === 'video') : group.items
 })).filter(group => group.items.length))
+const viewerItems = computed(() => displayedDays.value.flatMap(day => day.items))
 
 const monthName = computed(() => selectedMonth.value === null ? '' : monthFormatter.format(new Date(selectedYear.value!, selectedMonth.value, 1)))
 const currentCount = computed(() => selectedUndated.value ? undatedItems.value.length
@@ -171,7 +173,33 @@ function handleKeydown(event: KeyboardEvent) {
     selected.value = null
     viewerMenuOpen.value = false
     clearMultiSelection()
+  } else if (selected.value && event.key === 'ArrowRight') {
+    moveViewer(1)
+  } else if (selected.value && event.key === 'ArrowLeft') {
+    moveViewer(-1)
   }
+}
+
+function moveViewer(direction: -1 | 1) {
+  if (!selected.value || viewerItems.value.length < 2) return
+  const currentIndex = viewerItems.value.findIndex(item => item.id === selected.value?.id)
+  if (currentIndex < 0) return
+  const nextIndex = (currentIndex + direction + viewerItems.value.length) % viewerItems.value.length
+  selected.value = viewerItems.value[nextIndex]
+}
+
+function startViewerSwipe(event: TouchEvent) {
+  viewerTouchStartX = event.changedTouches[0]?.clientX ?? null
+}
+
+function finishViewerSwipe(event: TouchEvent) {
+  const startX = viewerTouchStartX
+  viewerTouchStartX = null
+  const endX = event.changedTouches[0]?.clientX
+  if (startX === null || endX === undefined) return
+  const distance = endX - startX
+  if (Math.abs(distance) < 50) return
+  moveViewer(distance < 0 ? 1 : -1)
 }
 
 function downloadSelected() {
@@ -426,7 +454,7 @@ async function moveSelectedToAlbum() {
     })
     const previousAlbum = albums.value.find(album => album.id === selected.value?.albumId)
     if (previousAlbum) previousAlbum.count = Math.max(0, previousAlbum.count - 1)
-    gallery.value = gallery.value.filter(media => media.id !== selected.value?.id)
+    selected.value.albumId = chosenAlbum.id
     chosenAlbum.count++
     selected.value = null
     viewerMenuOpen.value = false
@@ -519,7 +547,6 @@ async function moveManyToAlbum() {
       if (previousAlbum) previousAlbum.count = Math.max(0, previousAlbum.count - 1)
       item.albumId = chosenAlbum.id
       chosenAlbum.count++
-      gallery.value = gallery.value.filter(media => media.id !== item.id)
       movedIds.push(item.id)
     }
     clearMultiSelection()
@@ -819,7 +846,7 @@ onBeforeUnmount(() => {
     </div>
 
     <Teleport to="body">
-      <div v-if="selected" class="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" :aria-label="selected.name" @click.self="selected = null">
+      <div v-if="selected" class="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" :aria-label="selected.name" @click.self="selected = null" @touchstart.passive="startViewerSwipe" @touchend.passive="finishViewerSwipe">
         <div class="absolute right-4 top-4 flex items-center gap-2">
           <div class="relative">
             <button type="button" aria-label="Más opciones" :aria-expanded="viewerMenuOpen" class="rounded-full border border-white/15 bg-white/[0.06] p-2.5 text-white transition hover:bg-white/10" @click="viewerMenuOpen = !viewerMenuOpen">
@@ -851,6 +878,12 @@ onBeforeUnmount(() => {
         </div>
         <img v-if="selected.type === 'image'" :src="selected.url" :alt="selected.name" class="max-h-[88vh] max-w-full object-contain">
         <video v-else :src="selected.url" controls autoplay playsinline class="max-h-[88vh] max-w-full" />
+        <button v-if="viewerItems.length > 1" type="button" aria-label="Recuerdo anterior" class="absolute left-3 top-1/2 -translate-y-1/2 rounded-full border border-white/15 bg-black/50 p-3 text-white transition hover:bg-black/75" @click="moveViewer(-1)">
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" class="size-5"><path d="m12.5 4.5-5 5.5 5 5.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button v-if="viewerItems.length > 1" type="button" aria-label="Siguiente recuerdo" class="absolute right-3 top-1/2 -translate-y-1/2 rounded-full border border-white/15 bg-black/50 p-3 text-white transition hover:bg-black/75" @click="moveViewer(1)">
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" class="size-5"><path d="m7.5 4.5 5 5.5-5 5.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
       </div>
     </Teleport>
   </main>
