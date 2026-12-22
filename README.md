@@ -42,6 +42,12 @@ La Usage API de Cloudinary informa el uso y límites disponibles para la cuenta,
 
 La aplicación estará disponible en `http://localhost:3000`.
 
+## Instalar como aplicación móvil
+
+En producción, sirve Keepit por HTTPS (Vercel lo hace automáticamente). En Android, abre el sitio con Chrome o un navegador compatible y pulsa **Instalar**; si no aparece el aviso, usa el menú del navegador y selecciona **Instalar aplicación**. En iPhone/iPad, abre Keepit en Safari, pulsa **Compartir** y luego **Añadir a pantalla de inicio**.
+
+El service worker actualiza la app y mantiene en caché los recursos de interfaz. La galería, la sesión y las operaciones con archivos necesitan conexión; no se almacenan en caché para proteger la privacidad. Para regenerar iconos: `npm run pwa:icons`.
+
 ## Comprobaciones
 
 - `npm run dev`

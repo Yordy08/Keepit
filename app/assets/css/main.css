@@ -7,9 +7,17 @@
 
 body {
   min-width: 320px;
+  min-height: 100dvh;
   margin: 0;
   background: #f8fafc;
   color: #0f172a;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+a,
+select {
+  touch-action: manipulation;
 }
 
 @media (prefers-color-scheme: dark) {

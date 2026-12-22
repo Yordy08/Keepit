@@ -3,7 +3,61 @@ const route = useRoute()
 const authenticated = useState<boolean>('admin-authenticated', () => false)
 const sessionChecked = useState<boolean>('admin-session-checked', () => false)
 const galleryCrumbs = useState<string[]>('gallery-breadcrumbs', () => [])
+const pwa = useNuxtApp().$pwa
+const iosDevice = ref(false)
+const installed = ref(false)
+
+useHead({
+  htmlAttrs: { lang: 'es' },
+  meta: [
+    { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
+    { name: 'theme-color', content: '#0b0d12' },
+    { name: 'mobile-web-app-capable', content: 'yes' },
+    { name: 'apple-mobile-web-app-capable', content: 'yes' },
+    { name: 'apple-mobile-web-app-title', content: 'Keepit' },
+    { name: 'apple-mobile-web-app-status-bar-style', content: 'black' }
+  ]
+})
+
+const showInstallButton = computed(() =>
+  !installed.value && (iosDevice.value || Boolean(pwa?.showInstallPrompt.value))
+)
+
+async function installKeepit() {
+  if (iosDevice.value) {
+    const { default: Swal } = await import('sweetalert2')
+    await Swal.fire({
+      title: 'Instalar Keepit',
+      text: 'En Safari, toca Compartir y luego “Añadir a pantalla de inicio”.',
+      icon: 'info',
+      confirmButtonText: 'Entendido',
+      background: '#151922',
+      color: '#e2e8f0',
+      confirmButtonColor: '#7c3aed'
+    })
+    return
+  }
+  if (pwa?.showInstallPrompt.value) {
+    await pwa.install()
+    return
+  }
+  const { default: Swal } = await import('sweetalert2')
+  await Swal.fire({
+    title: 'Instalar Keepit',
+    text: 'Abre el menú del navegador y elige “Instalar aplicación” o “Añadir a pantalla de inicio”.',
+    icon: 'info',
+    confirmButtonText: 'Entendido',
+    background: '#151922',
+    color: '#e2e8f0',
+    confirmButtonColor: '#7c3aed'
+  })
+}
+
 onMounted(async () => {
+  const ua = navigator.userAgent
+  iosDevice.value = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1)
+  installed.value = window.matchMedia('(display-mode: standalone)').matches
+    || Boolean((navigator as Navigator & { standalone?: boolean }).standalone)
   try {
     const session = await $fetch<{ authenticated: boolean }>('/api/admin/session')
     authenticated.value = session.authenticated
@@ -28,6 +82,7 @@ watch(() => route.fullPath, async () => {
 
 <template>
   <div>
+    <NuxtPwaAssets />
     <header class="border-b border-white/[0.07] bg-[#0b0d12]/90 text-white backdrop-blur-xl">
       <nav class="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
         <div class="flex min-w-0 items-center gap-3">
@@ -47,6 +102,10 @@ watch(() => route.fullPath, async () => {
         </div>
         </div>
         <div v-if="route.path === '/'" class="flex items-center gap-2">
+          <button v-if="showInstallButton" type="button" aria-label="Instalar Keepit" title="Instalar Keepit" class="flex size-9 items-center justify-center rounded-lg border border-violet-400/20 text-violet-200 transition hover:bg-violet-400/10 sm:w-auto sm:gap-2 sm:px-3" @click="installKeepit">
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" class="size-4"><path d="M10 2.8v9m0 0 3.2-3.2M10 11.8 6.8 8.6M3.5 13v2.2A1.3 1.3 0 004.8 16.5h10.4a1.3 1.3 0 001.3-1.3V13" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="hidden text-xs font-medium sm:inline">Instalar</span>
+          </button>
           <NuxtLink to="/upload" class="rounded-lg bg-violet-600 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-violet-500">
             Subir recuerdos
           </NuxtLink>
