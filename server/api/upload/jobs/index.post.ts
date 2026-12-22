@@ -1,0 +1,22 @@
+import { connectDatabase } from '../../../utils/mongodb'
+import { requireAdmin } from '../../../utils/admin-auth'
+import { createOrGetUploadJob } from '../../../services/upload-queue'
+import { validateUploadJobInput } from '../../../services/media-upload/process'
+
+export default defineEventHandler(async (event) => {
+  const config = useRuntimeConfig(event)
+  requireAdmin(event, config.sessionPassword)
+  await connectDatabase(config.mongodbUri)
+
+  const input = validateUploadJobInput(await readBody(event))
+  if (config.uploadMaxFileBytes && input.originalSize > Number(config.uploadMaxFileBytes)) {
+    throw createError({ statusCode: 413, statusMessage: 'El archivo supera el límite configurado.' })
+  }
+  const job = await createOrGetUploadJob(input)
+  return {
+    jobId: String(job._id),
+    status: job.status,
+    retryable: job.retryable,
+    originalName: job.originalName
+  }
+})
