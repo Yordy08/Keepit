@@ -74,7 +74,10 @@ export async function receiveAndProcessUpload(event: H3Event, jobId: string) {
     throw createError({ statusCode: 503, statusMessage: 'Configura NUXT_UPLOAD_TEMP_DIR con una carpeta persistente para las cargas.' })
   }
   const maxFileBytes = Number(config.uploadMaxFileBytes) || 0
-  const tempRoot = resolve(config.uploadTempDir)
+  const configuredTempDir = String(config.uploadTempDir)
+  const tempRoot = process.env.VERCEL && configuredTempDir === '.data/uploads'
+    ? '/tmp/keepit-uploads'
+    : resolve(configuredTempDir)
 
   await connectDatabase(config.mongodbUri)
   const currentJob = await UploadJob.findById(jobId)

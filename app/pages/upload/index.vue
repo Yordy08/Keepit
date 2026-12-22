@@ -121,6 +121,10 @@ function uploadFile(item: SelectedFile) {
       if (event.lengthComputable) item.progress = Math.round(event.loaded / event.total * 100)
     }
     request.onload = () => {
+      if (request.status === 413) {
+        reject(new Error('Vercel rechazó el archivo porque supera el límite de carga de esta función. En el plan Hobby el límite predeterminado es 4,5 MB por archivo.'))
+        return
+      }
       let response: { status?: string, duplicates?: unknown[], statusMessage?: string }
       try {
         response = JSON.parse(request.responseText)
