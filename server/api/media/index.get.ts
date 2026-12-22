@@ -8,7 +8,10 @@ export default defineEventHandler(async (event) => {
   requireAdmin(event, config.sessionPassword)
   await connectDatabase(config.mongodbUri)
 
-  const items = await Media.find({ 'trash.deletedAt': { $exists: false } })
+  const items = await Media.find({
+    album: null,
+    'trash.deletedAt': { $exists: false }
+  })
     .sort({ capturedAt: -1, uploadedAt: -1 })
     .limit(100)
     .select('originalName mediaType format originalSize uploadedAt capturedAt dimensions durationSeconds cloudinary.secureUrl metadata.original album')

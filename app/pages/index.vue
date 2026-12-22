@@ -57,7 +57,7 @@ const years = computed<Group<GalleryItem>[]>(() => {
   }
   const result = [...groups.entries()].map(([key, items]) => ({ key, label: key, items }))
   if (undatedItems.value.length) {
-    result.push({ key: 'undated', label: 'Sin fecha original', items: undatedItems.value })
+    result.push({ key: 'undated', label: '', items: undatedItems.value })
   }
   return result.sort((a, b) => a.key === 'undated' ? 1 : b.key === 'undated' ? -1 : Number(b.key) - Number(a.key))
 })
@@ -101,7 +101,7 @@ const days = computed<Group<GalleryItem>[]>(() => {
 })
 
 const displayedDays = computed(() => (selectedUndated.value
-  ? [{ key: 'undated', label: 'Fecha original no disponible', items: undatedItems.value }]
+  ? [{ key: 'undated', label: '', items: undatedItems.value }]
   : days.value).map(group => ({
   ...group,
   items: dayFilter.value === 'Fotos' ? group.items.filter(item => item.type === 'image')
@@ -139,7 +139,7 @@ function goMonths() {
   syncCrumbs()
 }
 function syncCrumbs() {
-  galleryCrumbs.value = selectedUndated.value ? ['Sin fecha original'] : selectedYear.value === null ? [] : selectedMonth.value === null
+  galleryCrumbs.value = selectedUndated.value ? [] : selectedYear.value === null ? [] : selectedMonth.value === null
     ? [String(selectedYear.value)]
     : [String(selectedYear.value), monthName.value]
 }
@@ -426,8 +426,9 @@ async function moveSelectedToAlbum() {
     })
     const previousAlbum = albums.value.find(album => album.id === selected.value?.albumId)
     if (previousAlbum) previousAlbum.count = Math.max(0, previousAlbum.count - 1)
-    selected.value.albumId = chosenAlbum.id
+    gallery.value = gallery.value.filter(media => media.id !== selected.value?.id)
     chosenAlbum.count++
+    selected.value = null
     viewerMenuOpen.value = false
     await Swal.fire({
       toast: true,
@@ -518,6 +519,7 @@ async function moveManyToAlbum() {
       if (previousAlbum) previousAlbum.count = Math.max(0, previousAlbum.count - 1)
       item.albumId = chosenAlbum.id
       chosenAlbum.count++
+      gallery.value = gallery.value.filter(media => media.id !== item.id)
       movedIds.push(item.id)
     }
     clearMultiSelection()
@@ -682,7 +684,7 @@ onBeforeUnmount(() => {
   <main class="min-h-[calc(100svh-65px)] bg-[#0b0d12] text-white">
     <div class="mx-auto max-w-7xl px-4 py-5 sm:px-7 sm:py-7">
       <nav aria-label="Vistas de la galería" class="mb-7 flex gap-1 border-b border-white/[0.07]">
-        <button v-for="tab in (['Fotos', 'Videos', 'Álbumes', 'Papelera'] as View[])" :key="tab" type="button" class="relative px-4 py-3 text-sm font-medium transition" :class="view === tab ? 'text-violet-200' : 'text-slate-500 hover:text-slate-200'" @click="updateView(tab)">
+        <button v-for="tab in (['Fotos', 'Videos', 'Álbumes', 'Papelera'] as View[])" :key="tab" type="button" class="relative px-4 py-3 text-sm font-medium transition" :class="view === tab ? 'text-violet-200' : 'text-slate-500 hover:text-slate-200'" @click="tab === 'Álbumes' ? navigateTo('/albums') : updateView(tab)">
           {{ tab }}
           <span v-if="view === tab" class="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-violet-400" />
         </button>
@@ -707,8 +709,6 @@ onBeforeUnmount(() => {
         </div>
         <div v-else-if="selectedUndated" class="mb-5 flex items-center gap-3">
           <button type="button" class="text-sm font-medium text-slate-400 transition hover:text-white" @click="goYears">← Volver a años</button>
-          <span class="text-slate-700">·</span>
-          <h1 class="text-xl font-semibold">Sin fecha original</h1>
         </div>
 
         <template v-if="selectedYear === null && !selectedUndated">
@@ -723,12 +723,11 @@ onBeforeUnmount(() => {
                 <div class="absolute inset-x-2 top-1.5 h-[calc(100%-0.25rem)] rotate-3 rounded-2xl border border-white/[0.07] bg-[#171a23] transition duration-300 group-hover:rotate-2 group-hover:-translate-y-1" />
                 <div class="absolute inset-x-1 top-0.5 h-[calc(100%-0.25rem)] -rotate-2 rounded-2xl border border-white/[0.08] bg-[#141720] transition duration-300 group-hover:-rotate-3 group-hover:-translate-y-1" />
                 <div class="absolute inset-0 overflow-hidden rounded-2xl border border-white/10 bg-[#11141b] shadow-lg transition duration-300 group-hover:-translate-y-1 group-hover:rotate-[-1deg] group-hover:border-violet-300/25">
-                  <img v-if="cover(year.items)" :src="cover(year.items)" :alt="`Recuerdos de ${year.label}`" loading="lazy" class="size-full object-cover object-top">
-                  <span v-if="year.key === 'undated'" class="absolute left-2.5 top-2.5 rounded-md border border-white/10 bg-black/55 px-2 py-1 text-[10px] font-medium text-slate-200 backdrop-blur-sm">Sin EXIF</span>
+                  <img v-if="cover(year.items)" :src="cover(year.items)" :alt="year.label ? `Recuerdos de ${year.label}` : 'Recuerdos'" loading="lazy" class="size-full object-cover object-top">
                 </div>
               </div>
               <div class="px-1 pt-2.5">
-                <p class="font-semibold text-slate-100">{{ year.label }}</p>
+                <p v-if="year.label" class="font-semibold text-slate-100">{{ year.label }}</p>
                 <p class="mt-0.5 text-xs tabular-nums text-slate-500">{{ year.items.length }} {{ year.items.length === 1 ? 'elemento' : 'elementos' }}<span v-if="year.key !== 'undated'"> · {{ new Set(year.items.map(item => captureDate(item)!.getMonth())).size }} meses</span></p>
               </div>
             </button>
@@ -762,7 +761,7 @@ onBeforeUnmount(() => {
         <template v-else>
           <p v-if="!displayedDays.length" class="rounded-2xl border border-dashed border-white/10 px-5 py-12 text-center text-sm text-slate-500">No hay recuerdos para mostrar en este mes.</p>
           <section v-for="day in displayedDays" :key="day.key" class="mb-8">
-            <h2 class="mb-3 text-sm font-medium capitalize text-slate-300">{{ day.label }}</h2>
+            <h2 v-if="day.label" class="mb-3 text-sm font-medium capitalize text-slate-300">{{ day.label }}</h2>
             <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
               <button
                 v-for="item in day.items"

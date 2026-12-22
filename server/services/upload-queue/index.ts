@@ -5,6 +5,7 @@ export async function createOrGetUploadJob(input: {
   idempotencyKey: string
   originalName: string
   originalSize: number
+  albumId?: string
 }) {
   try {
     return await UploadJob.findOneAndUpdate(
@@ -14,6 +15,7 @@ export async function createOrGetUploadJob(input: {
           idempotencyKey: input.idempotencyKey,
           originalName: input.originalName,
           originalSize: input.originalSize,
+          album: input.albumId || undefined,
           status: 'receiving',
           nextAttemptAt: new Date()
         }

@@ -63,6 +63,8 @@ El service worker actualiza la app y mantiene en caché los recursos de interfaz
 - `GET /api/media` y `DELETE /api/media/:id`: lista recuerdos activos y los mueve a la papelera recuperable de Cloudinary, R2 y MongoDB.
 - `GET /api/media/trash` y `POST /api/media/:id/restore`: consulta y restaura elementos de la papelera.
 - `DELETE /api/media/:id/permanent`: elimina definitivamente un elemento de la papelera de Cloudinary, R2 y MongoDB.
+- `GET/POST /api/albums` y `PUT /api/albums/:id`: lista, crea y renombra álbumes. `GET /api/albums/:id` devuelve el contenido del álbum; las cargas pueden asociarse con `albumId`.
+- Los recuerdos asociados a un álbum se excluyen de la vista general y solo aparecen dentro de su álbum.
 
 La integración de geocodificación se habilitará después de elegir el proveedor y sus límites de uso.
 

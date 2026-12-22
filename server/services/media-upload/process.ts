@@ -259,6 +259,7 @@ export async function receiveAndProcessUpload(event: H3Event, jobId: string) {
         uploadJobId: job._id,
         originalName: safeName,
         mediaType: detected.mediaType,
+        album: job.album ?? undefined,
         mimeType: detected.mimeType,
         format: cloudinaryResult.format || detected.format,
         originalSize: detected.bytes,
@@ -344,7 +345,8 @@ export async function receiveAndProcessUpload(event: H3Event, jobId: string) {
       checksumSha256: verifiedHash,
       verifiedAt
     }
-    media.backupStatus = 'verified'
+  media.backupStatus = 'verified'
+    if (job.album) media.album = job.album
     await media.save()
     job.r2 = {
       bucket: config.r2Bucket,
@@ -392,5 +394,13 @@ export function validateUploadJobInput(body: unknown) {
   if (typeof size !== 'number' || !Number.isSafeInteger(size) || size <= 0) {
     throw createError({ statusCode: 400, statusMessage: 'El tamaño del archivo no es válido.' })
   }
-  return { idempotencyKey: input.idempotencyKey, originalName: safeOriginalName(input.name), originalSize: size }
+  if (input.albumId !== undefined && (typeof input.albumId !== 'string' || !/^[a-f\d]{24}$/i.test(input.albumId))) {
+    throw createError({ statusCode: 400, statusMessage: 'El álbum seleccionado no es válido.' })
+  }
+  return {
+    idempotencyKey: input.idempotencyKey,
+    originalName: safeOriginalName(input.name),
+    originalSize: size,
+    albumId: typeof input.albumId === 'string' ? input.albumId : undefined
+  }
 }

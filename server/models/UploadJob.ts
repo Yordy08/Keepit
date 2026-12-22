@@ -51,6 +51,7 @@ const schema = new Schema({
   },
   resumeStatus: { type: String, enum: activeStatuses },
   originalName: { type: String, maxlength: 255 },
+  album: { type: Schema.Types.ObjectId, ref: 'Album', default: null },
   mimeType: { type: String },
   mediaType: { type: String, enum: ['image', 'video'] },
   format: { type: String },

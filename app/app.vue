@@ -106,11 +106,12 @@ watch(() => route.fullPath, async () => {
             <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" class="size-4"><path d="M10 2.8v9m0 0 3.2-3.2M10 11.8 6.8 8.6M3.5 13v2.2A1.3 1.3 0 004.8 16.5h10.4a1.3 1.3 0 001.3-1.3V13" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <span class="hidden text-xs font-medium sm:inline">Instalar</span>
           </button>
-          <NuxtLink to="/upload" class="rounded-lg bg-violet-600 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-violet-500">
-            Subir recuerdos
+          <NuxtLink to="/upload" class="rounded-lg bg-violet-600 px-2.5 py-2 text-xs font-semibold text-white transition hover:bg-violet-500 sm:px-3.5 sm:text-sm">
+            <span class="sm:hidden">Subir</span><span class="hidden sm:inline">Subir recuerdos</span>
           </NuxtLink>
-          <NuxtLink to="/upload" class="hidden rounded-lg border border-white/10 px-3 py-2 text-sm font-medium text-slate-300 transition hover:border-violet-400/30 hover:bg-white/[0.04] hover:text-white sm:block">
-            Crear álbum
+          <NuxtLink to="/albums" aria-label="Crear álbum" title="Crear álbum" class="flex size-9 items-center justify-center rounded-lg border border-white/10 text-slate-300 transition hover:border-violet-400/30 hover:bg-white/[0.04] hover:text-white sm:h-auto sm:w-auto sm:gap-2 sm:px-3 sm:py-2 sm:text-sm sm:font-medium">
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" class="size-4"><path d="M2.5 5.5A1.5 1.5 0 014 4h4l1.5 1.5H16A1.5 1.5 0 0117.5 7v7A1.5 1.5 0 0116 15.5H4A1.5 1.5 0 012.5 14V5.5z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M10 8v5m-2.5-2.5h5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+            <span class="hidden sm:inline">Crear álbum</span>
           </NuxtLink>
           <NuxtLink to="/admin" aria-label="Administración" title="Administración" class="flex size-9 items-center justify-center rounded-lg border border-white/10 text-slate-400 transition hover:border-violet-400/30 hover:bg-white/[0.04] hover:text-white">
             <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" class="size-4"><path d="M8.2 2.7a1.9 1.9 0 013.6 0l.3.8a1.9 1.9 0 002.3 1.1l.8-.2a1.9 1.9 0 012.5 2.5l-.2.8a1.9 1.9 0 001.1 2.3l.8.3a1.9 1.9 0 010 3.6l-.8.3a1.9 1.9 0 00-1.1 2.3l.2.8a1.9 1.9 0 01-2.5 2.5l-.8-.2a1.9 1.9 0 00-2.3 1.1l-.3.8a1.9 1.9 0 01-3.6 0l-.3-.8a1.9 1.9 0 00-2.3-1.1l-.8.2a1.9 1.9 0 01-2.5-2.5l.2-.8a1.9 1.9 0 00-1.1-2.3l-.8-.3a1.9 1.9 0 010-3.6l.8-.3a1.9 1.9 0 001.1-2.3l-.2-.8a1.9 1.9 0 012.5-2.5l.8.2A1.9 1.9 0 007.9 3.5l.3-.8z" stroke="currentColor" stroke-width="1.1"/><circle cx="10" cy="11.5" r="2.7" stroke="currentColor" stroke-width="1.1"/></svg>

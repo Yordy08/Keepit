@@ -16,6 +16,10 @@ type SelectedFile = {
 }
 
 const selectedFiles = ref<SelectedFile[]>([])
+const route = useRoute()
+const albumId = computed(() => typeof route.query.albumId === 'string' ? route.query.albumId : '')
+const albumName = ref('')
+const albumLoading = ref(false)
 const fileInput = ref<HTMLInputElement | null>(null)
 const folderInput = ref<HTMLInputElement | null>(null)
 const dragging = ref(false)
@@ -155,7 +159,8 @@ async function startUpload(item: SelectedFile) {
         body: {
           idempotencyKey: item.idempotencyKey,
           name: item.file.name,
-          size: item.file.size
+          size: item.file.size,
+          ...(albumId.value ? { albumId: albumId.value } : {})
         }
       })
       item.jobId = job.jobId
@@ -209,6 +214,19 @@ async function saveDuplicate(item: SelectedFile) {
   }
 }
 
+onMounted(async () => {
+  if (!albumId.value) return
+  albumLoading.value = true
+  try {
+    const detail = await $fetch<{ album: { id: string, name: string } }>(`/api/albums/${encodeURIComponent(albumId.value)}`)
+    albumName.value = detail.album.name
+  } catch {
+    selectionError.value = 'No se pudo abrir el álbum seleccionado. Vuelve al álbum e inténtalo de nuevo.'
+  } finally {
+    albumLoading.value = false
+  }
+})
+
 onBeforeUnmount(clearSelection)
 </script>
 
@@ -220,8 +238,8 @@ onBeforeUnmount(clearSelection)
           <span aria-hidden="true">←</span> Volver al inicio
         </NuxtLink>
         <p class="text-[11px] font-bold tracking-[0.22em] text-violet-300">KEEPIT · CARGA PRIVADA</p>
-        <h1 class="mt-1.5 text-3xl font-semibold tracking-tight sm:text-4xl">Agrega tus recuerdos</h1>
-        <p class="mt-1.5 text-sm text-slate-400 sm:text-base">Selecciona fotografías y videos para guardarlos de forma segura.</p>
+        <h1 class="mt-1.5 text-3xl font-semibold tracking-tight sm:text-4xl">{{ albumId && albumName ? `Subir a ${albumName}` : 'Agrega tus recuerdos' }}</h1>
+        <p class="mt-1.5 text-sm text-slate-400 sm:text-base">{{ albumId && albumName ? 'Las fotos y videos se guardarán en este álbum.' : 'Selecciona fotografías y videos para guardarlos de forma segura.' }}</p>
       </header>
 
       <section
@@ -327,7 +345,7 @@ onBeforeUnmount(clearSelection)
       <footer class="sticky bottom-0 z-10 flex justify-end border-t border-white/10 bg-[#0b0d12]/90 py-3 backdrop-blur-xl">
         <button
           type="button"
-          :disabled="!selectedFiles.length || uploading || selectedFiles.every(item => item.status === 'completed' || item.status === 'duplicate')"
+          :disabled="!selectedFiles.length || uploading || albumLoading || Boolean(albumId && !albumName) || selectedFiles.every(item => item.status === 'completed' || item.status === 'duplicate')"
           class="rounded-xl px-5 py-3 text-sm font-semibold text-white transition"
           :class="!selectedFiles.length || uploading || selectedFiles.every(item => item.status === 'completed' || item.status === 'duplicate') ? 'cursor-not-allowed bg-slate-700 text-slate-400' : 'bg-violet-600 hover:bg-violet-500'"
           @click="saveSelectedFiles"
