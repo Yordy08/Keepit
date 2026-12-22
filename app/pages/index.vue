@@ -8,6 +8,7 @@ type GalleryItem = {
   url: string
   uploadedAt: string
   capturedAt?: string
+  groupDate?: string | null
   deletedAt?: string
   albumId?: string | null
 }
@@ -41,9 +42,20 @@ const filteredGallery = computed(() => (view.value === 'Papelera' ? trashItems.v
 ))
 
 function captureDate(item: GalleryItem) {
+  if (item.groupDate) {
+    const date = new Date(`${item.groupDate}T12:00:00`)
+    return Number.isNaN(date.getTime()) ? null : date
+  }
   if (!item.capturedAt) return null
   const date = new Date(item.capturedAt)
   return Number.isNaN(date.getTime()) ? null : date
+}
+
+function dateForInput(item?: GalleryItem) {
+  if (item?.groupDate) return item.groupDate
+  const date = item?.capturedAt ? new Date(item.capturedAt) : new Date()
+  if (Number.isNaN(date.getTime())) return new Date().toLocaleDateString('en-CA')
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 
 const undatedItems = computed(() => filteredGallery.value.filter(item => !captureDate(item)))
@@ -109,6 +121,19 @@ const displayedDays = computed(() => (selectedUndated.value
     : dayFilter.value === 'Videos' ? group.items.filter(item => item.type === 'video') : group.items
 })).filter(group => group.items.length))
 const viewerItems = computed(() => displayedDays.value.flatMap(day => day.items))
+const visibleMedia = computed(() => displayedDays.value.flatMap(day => day.items))
+const someVisibleSelected = computed(() => visibleMedia.value.some(item => selectedIds.value.includes(item.id)))
+const allVisibleSelected = computed(() => visibleMedia.value.length > 0
+  && visibleMedia.value.every(item => selectedIds.value.includes(item.id)))
+
+function toggleSelectAllVisible() {
+  const visibleIds = new Set(visibleMedia.value.map(item => item.id))
+  if (allVisibleSelected.value) {
+    selectedIds.value = selectedIds.value.filter(id => !visibleIds.has(id))
+  } else {
+    selectedIds.value = [...new Set([...selectedIds.value, ...visibleIds])]
+  }
+}
 
 const monthName = computed(() => selectedMonth.value === null ? '' : monthFormatter.format(new Date(selectedYear.value!, selectedMonth.value, 1)))
 const currentCount = computed(() => selectedUndated.value ? undatedItems.value.length
@@ -482,6 +507,45 @@ async function moveSelectedToAlbum() {
   }
 }
 
+async function moveSelectedToGroup() {
+  if (!selected.value || deleting.value) return
+  const item = selected.value
+  const { default: Swal } = await import('sweetalert2')
+  const result = await Swal.fire({
+    title: 'Mover a grupo',
+    text: 'Elige la fecha que se usará para agrupar este recuerdo por año, mes y día. La fecha original se conserva.',
+    input: 'date',
+    inputValue: dateForInput(item),
+    showCancelButton: true,
+    confirmButtonText: 'Guardar grupo',
+    cancelButtonText: 'Cancelar',
+    background: '#151922',
+    color: '#e2e8f0',
+    confirmButtonColor: '#7c3aed',
+    cancelButtonColor: '#334155',
+    inputValidator: value => !value ? 'Selecciona una fecha.' : undefined
+  })
+  if (!result.isConfirmed || typeof result.value !== 'string') return
+
+  deleting.value = true
+  try {
+    await $fetch(`/api/media/${encodeURIComponent(item.id)}/group`, {
+      method: 'PUT',
+      body: { date: result.value }
+    })
+    item.groupDate = result.value
+    const galleryItem = gallery.value.find(media => media.id === item.id)
+    if (galleryItem) galleryItem.groupDate = result.value
+    selected.value = null
+    viewerMenuOpen.value = false
+    await Swal.fire({ toast: true, position: 'top-end', timer: 2400, showConfirmButton: false, icon: 'success', title: `Asignado al grupo ${result.value.slice(0, 4)}`, background: '#151922', color: '#e2e8f0' })
+  } catch {
+    await Swal.fire({ title: 'No se pudo mover al grupo', text: 'Inténtalo de nuevo.', icon: 'error', background: '#151922', color: '#e2e8f0', confirmButtonColor: '#7c3aed' })
+  } finally {
+    deleting.value = false
+  }
+}
+
 function cancelLongPress() {
   if (longPressTimer) clearTimeout(longPressTimer)
   longPressTimer = undefined
@@ -554,6 +618,47 @@ async function moveManyToAlbum() {
   } catch (error: unknown) {
     selectedIds.value = selectedIds.value.filter(id => !movedIds.includes(id))
     await Swal.fire({ title: 'Movimiento incompleto', text: error instanceof Error ? error.message : 'Algunos recuerdos no se pudieron mover.', icon: 'error', background: '#151922', color: '#e2e8f0', confirmButtonColor: '#7c3aed' })
+  } finally {
+    deleting.value = false
+  }
+}
+
+async function moveManyToGroup() {
+  if (!selectedMedia.value.length || deleting.value) return
+  const { default: Swal } = await import('sweetalert2')
+  const result = await Swal.fire({
+    title: 'Mover recuerdos a grupo',
+    text: 'La fecha elegida se usará para agrupar los recuerdos seleccionados por año, mes y día. Sus fechas originales se conservarán.',
+    input: 'date',
+    inputValue: dateForInput(selectedMedia.value[0]),
+    showCancelButton: true,
+    confirmButtonText: 'Guardar grupo',
+    cancelButtonText: 'Cancelar',
+    background: '#151922',
+    color: '#e2e8f0',
+    confirmButtonColor: '#7c3aed',
+    cancelButtonColor: '#334155',
+    inputValidator: value => !value ? 'Selecciona una fecha.' : undefined
+  })
+  if (!result.isConfirmed || typeof result.value !== 'string') return
+
+  deleting.value = true
+  const items = [...selectedMedia.value]
+  let moved = 0
+  try {
+    for (const item of items) {
+      await $fetch(`/api/media/${encodeURIComponent(item.id)}/group`, {
+        method: 'PUT',
+        body: { date: result.value }
+      })
+      item.groupDate = result.value
+      moved++
+    }
+    clearMultiSelection()
+    await Swal.fire({ toast: true, position: 'top-end', timer: 2400, showConfirmButton: false, icon: 'success', title: `${moved} recuerdos asignados al grupo ${result.value.slice(0, 4)}`, background: '#151922', color: '#e2e8f0' })
+  } catch {
+    selectedIds.value = selectedIds.value.filter(id => !items.slice(0, moved).some(item => item.id === id))
+    await Swal.fire({ title: 'Movimiento incompleto', text: 'Algunos recuerdos no se pudieron mover al grupo.', icon: 'error', background: '#151922', color: '#e2e8f0', confirmButtonColor: '#7c3aed' })
   } finally {
     deleting.value = false
   }
@@ -786,6 +891,16 @@ onBeforeUnmount(() => {
         </template>
 
         <template v-else>
+          <label v-if="selectedIds.length && visibleMedia.length" class="mb-4 inline-flex cursor-pointer items-center gap-2.5 rounded-lg border border-white/10 bg-white/[0.025] px-3 py-2 text-sm text-slate-200">
+            <input
+              type="checkbox"
+              class="size-4 accent-violet-500"
+              :checked="allVisibleSelected"
+              :indeterminate="someVisibleSelected && !allVisibleSelected"
+              @change="toggleSelectAllVisible"
+            >
+            Seleccionar todo lo visible ({{ visibleMedia.length }})
+          </label>
           <p v-if="!displayedDays.length" class="rounded-2xl border border-dashed border-white/10 px-5 py-12 text-center text-sm text-slate-500">No hay recuerdos para mostrar en este mes.</p>
           <section v-for="day in displayedDays" :key="day.key" class="mb-8">
             <h2 v-if="day.label" class="mb-3 text-sm font-medium capitalize text-slate-300">{{ day.label }}</h2>
@@ -830,6 +945,9 @@ onBeforeUnmount(() => {
           <button type="button" :disabled="deleting" class="rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-slate-200 transition hover:bg-white/[0.06] disabled:opacity-50" @click="moveManyToAlbum">
             Mover a álbum
           </button>
+          <button type="button" :disabled="deleting" class="rounded-lg border border-violet-400/20 px-3 py-2 text-xs font-semibold text-violet-200 transition hover:bg-violet-400/10 disabled:opacity-50" @click="moveManyToGroup">
+            Mover a grupo
+          </button>
           <button type="button" :disabled="deleting" class="rounded-lg bg-rose-500/15 px-3 py-2 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/25 disabled:opacity-50" @click="moveManyToTrash">
             {{ deleting ? 'Procesando…' : 'Eliminar' }}
           </button>
@@ -860,6 +978,10 @@ onBeforeUnmount(() => {
               <button v-if="view !== 'Papelera'" type="button" :disabled="deleting" class="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-slate-200 transition hover:bg-white/[0.06] disabled:opacity-50" @click="moveSelectedToAlbum">
                 <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" class="size-4"><path d="M2.5 5.5A1.5 1.5 0 014 4h4l1.5 1.5H16A1.5 1.5 0 0117.5 7v7A1.5 1.5 0 0116 15.5H4A1.5 1.5 0 012.5 14V5.5z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M10 8v5m-2.5-2.5h5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
                 Mover a álbum
+              </button>
+              <button v-if="view !== 'Papelera'" type="button" :disabled="deleting" class="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-violet-200 transition hover:bg-violet-400/10 disabled:opacity-50" @click="moveSelectedToGroup">
+                <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" class="size-4"><path d="M3 4.5h14M5 2.5v4m10-4v4M4 8h12v8.5H4V8z" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 11h2m2 0h2m-6 3h2m2 0h2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+                Mover a grupo
               </button>
               <button type="button" :disabled="deleting" class="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition disabled:opacity-50" :class="view === 'Papelera' ? 'text-violet-300 hover:bg-violet-400/10' : 'text-rose-300 hover:bg-rose-400/10'" @click="view === 'Papelera' ? restoreSelected() : moveSelectedToTrash()">
                 <svg v-if="view !== 'Papelera'" aria-hidden="true" viewBox="0 0 20 20" fill="none" class="size-4"><path d="M3.5 5.5h13M8 5.5V3.8h4v1.7m3.5 0-.7 10.2H5.2L4.5 5.5m3.2 3v4.2m4.6-4.2v4.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>

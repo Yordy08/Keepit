@@ -11,7 +11,7 @@ export default defineEventHandler(async (event) => {
   const items = await Media.find({ 'trash.deletedAt': { $exists: false } })
     .sort({ capturedAt: -1, uploadedAt: -1 })
     .limit(100)
-    .select('originalName mediaType format originalSize uploadedAt capturedAt dimensions durationSeconds cloudinary.secureUrl metadata.original album')
+    .select('originalName mediaType format originalSize uploadedAt capturedAt groupDate dimensions durationSeconds cloudinary.secureUrl metadata.original album')
     .lean()
 
   return items.map((item) => {
@@ -29,6 +29,9 @@ export default defineEventHandler(async (event) => {
       url: item.cloudinary.secureUrl,
       uploadedAt: item.uploadedAt,
       capturedAt: item.capturedAt ?? captureDateFromMetadata,
+      groupDate: item.groupDate
+        ? `${item.groupDate.getUTCFullYear()}-${String(item.groupDate.getUTCMonth() + 1).padStart(2, '0')}-${String(item.groupDate.getUTCDate()).padStart(2, '0')}`
+        : null,
       dimensions: item.dimensions,
       durationSeconds: item.durationSeconds,
       albumId: item.album ? String(item.album) : null

@@ -45,6 +45,7 @@ const schema = new Schema({
   originalSha256: { type: String, required: true, match: /^[a-f0-9]{64}$/i },
   masterSha256: { type: String, required: true, match: /^[a-f0-9]{64}$/i },
   capturedAt: { type: Date },
+  groupDate: { type: Date },
   uploadedAt: { type: Date, required: true, default: Date.now },
   dimensions: { type: dimensionsSchema, default: undefined },
   durationSeconds: { type: Number, min: 0 },
