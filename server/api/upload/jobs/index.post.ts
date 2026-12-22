@@ -13,7 +13,7 @@ export default defineEventHandler(async (event) => {
   if (input.albumId && !await Album.exists({ _id: input.albumId })) {
     throw createError({ statusCode: 404, statusMessage: 'No se encontró el álbum seleccionado.' })
   }
-  if (config.uploadMaxFileBytes && input.originalSize > Number(config.uploadMaxFileBytes)) {
+  if (!input.directUpload && config.uploadMaxFileBytes && input.originalSize > Number(config.uploadMaxFileBytes)) {
     throw createError({ statusCode: 413, statusMessage: 'El archivo supera el límite configurado.' })
   }
   const job = await createOrGetUploadJob(input)

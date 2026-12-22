@@ -6,6 +6,10 @@ export async function createOrGetUploadJob(input: {
   originalName: string
   originalSize: number
   albumId?: string
+  directUpload?: boolean
+  clientOptimized?: boolean
+  mediaType?: 'image' | 'video'
+  clientMetadata?: Record<string, unknown>
 }) {
   try {
     return await UploadJob.findOneAndUpdate(
@@ -16,6 +20,10 @@ export async function createOrGetUploadJob(input: {
           originalName: input.originalName,
           originalSize: input.originalSize,
           album: input.albumId || undefined,
+          directUpload: input.directUpload ?? false,
+          clientOptimized: input.clientOptimized ?? false,
+          mediaType: input.mediaType,
+          clientMetadata: input.clientMetadata,
           status: 'receiving',
           nextAttemptAt: new Date()
         }

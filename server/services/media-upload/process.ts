@@ -12,7 +12,7 @@ import { createError, type H3Event } from 'h3'
 import { Media } from '../../models/Media'
 import { UploadJob } from '../../models/UploadJob'
 import { findDuplicateMedia } from '../upload-queue'
-import { extractMediaMetadata } from '../media-metadata'
+import { extractMediaMetadata, parseExifCaptureDate } from '../media-metadata'
 import { optimizeMediaFile } from '../media-optimizer'
 import { validateMediaFile } from './validation'
 import { connectDatabase } from '../../utils/mongodb'
@@ -216,8 +216,26 @@ export async function receiveAndProcessUpload(event: H3Event, jobId: string) {
 
   const [metadata, optimization] = await Promise.all([
     extractMediaMetadata(stagingPath, detected.mediaType, config.ffprobePath),
-    Promise.resolve(optimizeMediaFile(stagingPath, detected.format, detected.bytes))
+    job.clientOptimized
+      ? Promise.resolve({
+          path: stagingPath,
+          format: detected.format,
+          bytes: detected.bytes,
+          status: 'unchanged' as const,
+          bytesSaved: 0,
+          reason: 'La imagen ya fue optimizada localmente.'
+        })
+      : Promise.resolve(optimizeMediaFile(stagingPath, detected.format, detected.bytes))
   ])
+  const clientMetadata = job.clientMetadata && typeof job.clientMetadata === 'object'
+    ? job.clientMetadata as Record<string, unknown>
+    : {}
+  const originalMetadata = { ...metadata.metadata, ...clientMetadata }
+  const clientCaptureDate = parseExifCaptureDate(clientMetadata.captureDateText, clientMetadata.timezoneOffset)
+  const capturedAt = metadata.capturedAt ?? clientCaptureDate
+  const clientDimensions = typeof clientMetadata.width === 'number' && typeof clientMetadata.height === 'number'
+    ? { width: clientMetadata.width, height: clientMetadata.height }
+    : undefined
   const optimized = await optimization
   const masterPath = optimized.path
   const masterStats = await stat(masterPath)
@@ -225,10 +243,10 @@ export async function receiveAndProcessUpload(event: H3Event, jobId: string) {
   job.masterPath = masterPath
   job.masterSize = masterStats.size
   job.masterSha256 = masterSha256
-  job.capturedAt = metadata.capturedAt
-  job.dimensions = metadata.dimensions
+  job.capturedAt = capturedAt
+  job.dimensions = clientDimensions ?? metadata.dimensions
   job.durationSeconds = metadata.durationSeconds
-  job.metadata = { original: metadata.metadata, corrected: {} }
+  job.metadata = { original: originalMetadata, corrected: {} }
   job.optimization = {
     status: optimized.status,
     format: optimized.format,
@@ -255,6 +273,8 @@ export async function receiveAndProcessUpload(event: H3Event, jobId: string) {
         public_id: `${job._id}-${job.originalSha256.slice(0, 16)}`,
         overwrite: true
       })
+      job.status = 'registering-media'
+      await job.save()
       const createdMedia = await Media.create({
         uploadJobId: job._id,
         originalName: safeName,
@@ -266,8 +286,8 @@ export async function receiveAndProcessUpload(event: H3Event, jobId: string) {
         masterSize: masterStats.size,
         originalSha256: job.originalSha256,
         masterSha256,
-        capturedAt: metadata.capturedAt,
-        dimensions: metadata.dimensions,
+        capturedAt,
+        dimensions: clientDimensions ?? metadata.dimensions,
         durationSeconds: metadata.durationSeconds ?? cloudinaryResult.duration,
         metadata: job.metadata,
         metadataStatus: metadata.status,
@@ -397,10 +417,29 @@ export function validateUploadJobInput(body: unknown) {
   if (input.albumId !== undefined && (typeof input.albumId !== 'string' || !/^[a-f\d]{24}$/i.test(input.albumId))) {
     throw createError({ statusCode: 400, statusMessage: 'El álbum seleccionado no es válido.' })
   }
+  if (input.directUpload !== undefined && typeof input.directUpload !== 'boolean') {
+    throw createError({ statusCode: 400, statusMessage: 'La ruta de carga no es válida.' })
+  }
+  if (input.clientOptimized !== undefined && typeof input.clientOptimized !== 'boolean') {
+    throw createError({ statusCode: 400, statusMessage: 'El estado de optimización no es válido.' })
+  }
+  if (input.directUpload === true && input.mediaType !== 'image' && input.mediaType !== 'video') {
+    throw createError({ statusCode: 400, statusMessage: 'El tipo de archivo no es válido para la carga directa.' })
+  }
+  const clientMetadata = input.clientMetadata
+  if (clientMetadata !== undefined
+    && (!clientMetadata || typeof clientMetadata !== 'object' || Array.isArray(clientMetadata)
+      || JSON.stringify(clientMetadata).length > 10_000)) {
+    throw createError({ statusCode: 400, statusMessage: 'Los metadatos del archivo no son válidos.' })
+  }
   return {
     idempotencyKey: input.idempotencyKey,
     originalName: safeOriginalName(input.name),
     originalSize: size,
-    albumId: typeof input.albumId === 'string' ? input.albumId : undefined
+    albumId: typeof input.albumId === 'string' ? input.albumId : undefined,
+    directUpload: input.directUpload === true,
+    clientOptimized: input.clientOptimized === true,
+    mediaType: input.mediaType as 'image' | 'video' | undefined,
+    clientMetadata: clientMetadata as Record<string, unknown> | undefined
   }
 }
